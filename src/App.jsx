@@ -100,7 +100,7 @@ function MonthYearSelect({ year, month, onChange }) {
 }
 
 // ─── Active Modal (single always-mounted component) ───────────────────────────
-function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExpenses, bizRecurringIncome,
+function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExpenses, bizRecurringIncome, bizStartingBalance,
   viewYear, viewMonth, md,
   setCards, setFixed, setPurchases, setQuincenas, setBizExpenses, setBizRecurringIncome, updateMD, onSaveGoal, onUpdateGoal, onUpdateGoalMonth, onClose }) {
 
@@ -122,11 +122,11 @@ function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExp
   const [f11,setF11]= useState({ name:"", amount:"", date:"" });
   const [fGoal,setFGoal] = useState({ name:"", target:"" });
   const [fBI, setFBI]   = useState({ name:"", amount:"", date:"" });
-  const [fBE, setFBE]   = useState({ name:"", amount:"", day:"1", type:"fixed" });
-  const [fBE2,setFBE2]  = useState({ name:"", amount:"", day:"1" });
-  const [fBRI, setFBRI]  = useState({ client:"", name:"", amount:"", day:"1", type:"fixed" });
+  const [fBE, setFBE]   = useState({ name:"", amount:"", day:"1", type:"fixed", startYear:todayObj().y, startMonth:todayObj().m });
+  const [fBE2,setFBE2]  = useState({ name:"", amount:"", day:"1", startYear:todayObj().y, startMonth:todayObj().m });
+  const [fBRI, setFBRI]  = useState({ client:"", name:"", amount:"", day:"1", type:"fixed", startYear:todayObj().y, startMonth:todayObj().m });
   const [fBRIMode, setFBRIMode] = useState("new"); // "existing" | "new"
-  const [fBRI2,setFBRI2] = useState({ client:"", name:"", amount:"", day:"1" });
+  const [fBRI2,setFBRI2] = useState({ client:"", name:"", amount:"", day:"1", startYear:todayObj().y, startMonth:todayObj().m });
 
   const prevType = useRef(null);
 
@@ -151,14 +151,14 @@ function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExp
     if(modal.type==="addGoal") setFGoal({ name:"", target:"" });
     if(modal.type==="editGoal") setFGoal({ name:modal.goal.name, target:String(modal.goal.target) });
     if(modal.type==="addBizIncome")  setFBI({ name:"", amount:"", date:dy });
-    if(modal.type==="addBizExpense")  setFBE({ name:"", amount:"", day:"1", type:"fixed" });
-    if(modal.type==="editBizExpense") setFBE2({ name:modal.be.name, amount:String(md.bizExpenseAmt?.[modal.be.id]??modal.be.amount), day:String(modal.be.day) });
+    if(modal.type==="addBizExpense")  setFBE({ name:"", amount:"", day:"1", type:"fixed", startYear:viewYear, startMonth:viewMonth });
+    if(modal.type==="editBizExpense") setFBE2({ name:modal.be.name, amount:String(md.bizExpenseAmt?.[modal.be.id]??modal.be.amount), day:String(modal.be.day), startYear:modal.be.startYear??bizStartingBalance.year, startMonth:modal.be.startMonth??bizStartingBalance.month });
     if(modal.type==="addBizRecurringIncome") {
       const existingClients = [...new Set(bizRecurringIncome.map(b=>b.client).filter(Boolean))];
       setFBRIMode(existingClients.length>0 ? "existing" : "new");
-      setFBRI({ client: existingClients[0]||"", name:"", amount:"", day:"1", type:"fixed" });
+      setFBRI({ client: existingClients[0]||"", name:"", amount:"", day:"1", type:"fixed", startYear:viewYear, startMonth:viewMonth });
     }
-    if(modal.type==="editBizRecurringIncome") setFBRI2({ client:modal.bri.client||"", name:modal.bri.name, amount:String(md.bizIncomeAmt?.[modal.bri.id]??modal.bri.amount), day:String(modal.bri.day) });
+    if(modal.type==="editBizRecurringIncome") setFBRI2({ client:modal.bri.client||"", name:modal.bri.name, amount:String(md.bizIncomeAmt?.[modal.bri.id]??modal.bri.amount), day:String(modal.bri.day), startYear:modal.bri.startYear??bizStartingBalance.year, startMonth:modal.bri.startMonth??bizStartingBalance.month });
   },[modal]);
 
   if(!modal) return null;
@@ -608,7 +608,10 @@ function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExp
             ))}
           </div>
         </F>
-        <Btn bg="#064E3B" border="#059669" color="#34D399" onClick={()=>{ if(!fBRI.client.trim()||!fBRI.name.trim()) return; setBizRecurringIncome(prev=>[...prev,{id:Date.now().toString(),client:fBRI.client.trim(),name:fBRI.name.trim(),amount:parseFloat(fBRI.amount)||0,day:parseInt(fBRI.day)||1,type:fBRI.type}]); onClose(); }}>Agregar</Btn>
+        <F label="DESDE QUÉ MES CUENTA" hint="Meses anteriores a este no se verán afectados por este ingreso">
+          <MonthYearSelect year={fBRI.startYear} month={fBRI.startMonth} onChange={(y,m)=>setFBRI(p=>({...p,startYear:y,startMonth:m}))}/>
+        </F>
+        <Btn bg="#064E3B" border="#059669" color="#34D399" onClick={()=>{ if(!fBRI.client.trim()||!fBRI.name.trim()) return; setBizRecurringIncome(prev=>[...prev,{id:Date.now().toString(),client:fBRI.client.trim(),name:fBRI.name.trim(),amount:parseFloat(fBRI.amount)||0,day:parseInt(fBRI.day)||1,type:fBRI.type,startYear:fBRI.startYear,startMonth:fBRI.startMonth}]); onClose(); }}>Agregar</Btn>
       </Sheet>
     );
   }
@@ -622,12 +625,15 @@ function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExp
         <F label="CONCEPTO"><input style={IS} value={fBRI2.name} onChange={e=>setFBRI2(p=>({...p,name:e.target.value}))}/></F>
         <F label={bri.type==="variable"?"MONTO ESTE MES ($)":"MONTO ($)"}><input style={IS} type="number" min="0" value={fBRI2.amount} onChange={e=>setFBRI2(p=>({...p,amount:e.target.value}))}/></F>
         <F label="DÍA"><input style={IS} type="number" min="1" max="31" value={fBRI2.day} onChange={e=>setFBRI2(p=>({...p,day:e.target.value}))}/></F>
+        <F label="DESDE QUÉ MES CUENTA" hint="Meses anteriores a este no se ven afectados por este ingreso">
+          <MonthYearSelect year={fBRI2.startYear} month={fBRI2.startMonth} onChange={(y,m)=>setFBRI2(p=>({...p,startYear:y,startMonth:m}))}/>
+        </F>
         <div style={{display:"flex",gap:10}}>
           <button onClick={()=>{ setBizRecurringIncome(prev=>prev.filter(x=>x.id!==bri.id)); onClose(); }} style={{flex:1,padding:"12px",borderRadius:12,background:"#1F0000",border:"1px solid #EF444433",color:"#EF4444",fontSize:14,cursor:"pointer",fontWeight:700}}>Eliminar</button>
           <button onClick={()=>{
             const a=parseFloat(fBRI2.amount)||0;
-            if(bri.type==="fixed") setBizRecurringIncome(prev=>prev.map(x=>x.id===bri.id?{...x,client:fBRI2.client.trim(),name:fBRI2.name.trim(),amount:a,day:parseInt(fBRI2.day)||1}:x));
-            else { updateMD(cur=>({...cur,bizIncomeAmt:{...(cur.bizIncomeAmt||{}),[bri.id]:a}})); setBizRecurringIncome(prev=>prev.map(x=>x.id===bri.id?{...x,client:fBRI2.client.trim(),name:fBRI2.name.trim(),day:parseInt(fBRI2.day)||1}:x)); }
+            if(bri.type==="fixed") setBizRecurringIncome(prev=>prev.map(x=>x.id===bri.id?{...x,client:fBRI2.client.trim(),name:fBRI2.name.trim(),amount:a,day:parseInt(fBRI2.day)||1,startYear:fBRI2.startYear,startMonth:fBRI2.startMonth}:x));
+            else { updateMD(cur=>({...cur,bizIncomeAmt:{...(cur.bizIncomeAmt||{}),[bri.id]:a}})); setBizRecurringIncome(prev=>prev.map(x=>x.id===bri.id?{...x,client:fBRI2.client.trim(),name:fBRI2.name.trim(),day:parseInt(fBRI2.day)||1,startYear:fBRI2.startYear,startMonth:fBRI2.startMonth}:x)); }
             onClose();
           }} style={{flex:2,padding:"12px",borderRadius:12,background:"#064E3B",border:"1px solid #059669",color:"#34D399",fontSize:14,fontWeight:700,cursor:"pointer"}}>Guardar</button>
         </div>
@@ -649,7 +655,10 @@ function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExp
             ))}
           </div>
         </F>
-        <Btn onClick={()=>{ if(!fBE.name.trim()) return; setBizExpenses(prev=>[...prev,{id:Date.now().toString(),name:fBE.name.trim(),amount:parseFloat(fBE.amount)||0,day:parseInt(fBE.day)||1,type:fBE.type}]); onClose(); }}>Agregar</Btn>
+        <F label="DESDE QUÉ MES CUENTA" hint="Meses anteriores a este no se verán afectados por este gasto">
+          <MonthYearSelect year={fBE.startYear} month={fBE.startMonth} onChange={(y,m)=>setFBE(p=>({...p,startYear:y,startMonth:m}))}/>
+        </F>
+        <Btn onClick={()=>{ if(!fBE.name.trim()) return; setBizExpenses(prev=>[...prev,{id:Date.now().toString(),name:fBE.name.trim(),amount:parseFloat(fBE.amount)||0,day:parseInt(fBE.day)||1,type:fBE.type,startYear:fBE.startYear,startMonth:fBE.startMonth}]); onClose(); }}>Agregar</Btn>
       </Sheet>
     );
   }
@@ -662,12 +671,15 @@ function ActiveModal({ modal, cards, fixedExpenses, purchases, quincenas, bizExp
         <F label="NOMBRE"><input style={IS} value={fBE2.name} onChange={e=>setFBE2(p=>({...p,name:e.target.value}))}/></F>
         <F label={be.type==="variable"?"MONTO ESTE MES ($)":"MONTO ($)"}><input style={IS} type="number" min="0" value={fBE2.amount} onChange={e=>setFBE2(p=>({...p,amount:e.target.value}))}/></F>
         <F label="DÍA"><input style={IS} type="number" min="1" max="31" value={fBE2.day} onChange={e=>setFBE2(p=>({...p,day:e.target.value}))}/></F>
+        <F label="DESDE QUÉ MES CUENTA" hint="Meses anteriores a este no se ven afectados por este gasto">
+          <MonthYearSelect year={fBE2.startYear} month={fBE2.startMonth} onChange={(y,m)=>setFBE2(p=>({...p,startYear:y,startMonth:m}))}/>
+        </F>
         <div style={{display:"flex",gap:10}}>
           <button onClick={()=>{ setBizExpenses(prev=>prev.filter(x=>x.id!==be.id)); onClose(); }} style={{flex:1,padding:"12px",borderRadius:12,background:"#1F0000",border:"1px solid #EF444433",color:"#EF4444",fontSize:14,cursor:"pointer",fontWeight:700}}>Eliminar</button>
           <button onClick={()=>{
             const a=parseFloat(fBE2.amount)||0;
-            if(be.type==="fixed") setBizExpenses(prev=>prev.map(x=>x.id===be.id?{...x,name:fBE2.name.trim(),amount:a,day:parseInt(fBE2.day)||1}:x));
-            else { updateMD(cur=>({...cur,bizExpenseAmt:{...(cur.bizExpenseAmt||{}),[be.id]:a}})); setBizExpenses(prev=>prev.map(x=>x.id===be.id?{...x,name:fBE2.name.trim(),day:parseInt(fBE2.day)||1}:x)); }
+            if(be.type==="fixed") setBizExpenses(prev=>prev.map(x=>x.id===be.id?{...x,name:fBE2.name.trim(),amount:a,day:parseInt(fBE2.day)||1,startYear:fBE2.startYear,startMonth:fBE2.startMonth}:x));
+            else { updateMD(cur=>({...cur,bizExpenseAmt:{...(cur.bizExpenseAmt||{}),[be.id]:a}})); setBizExpenses(prev=>prev.map(x=>x.id===be.id?{...x,name:fBE2.name.trim(),day:parseInt(fBE2.day)||1,startYear:fBE2.startYear,startMonth:fBE2.startMonth}:x)); }
             onClose();
           }} style={{flex:2,padding:"12px",borderRadius:12,background:"#4338CA",border:"none",color:"#fff",fontSize:14,fontWeight:700,cursor:"pointer"}}>Guardar</button>
         </div>
@@ -1061,10 +1073,13 @@ export default function App({ initialData, onSave, user, onLogout }) {
     return list;
   },[purchasePaymentsByCard]);
   const bizCardChargesTotal = bizCardCharges.reduce((s,p)=>s+p.amount,0);
-  const bizRecurringIncomeTotal = useMemo(()=>bizRecurringIncome.reduce((s,bri)=>s+(md.bizIncomeAmt?.[bri.id]??bri.amount),0),[bizRecurringIncome,md]);
+  // Un recurrente (ingreso o gasto) solo cuenta a partir de su mes de inicio (startYear/startMonth).
+  // Sin fecha de inicio (datos anteriores a este ajuste) se considera siempre activo.
+  const isActiveInMonth = (item, y, m) => item.startYear == null || y > item.startYear || (y === item.startYear && m >= item.startMonth);
+  const bizRecurringIncomeTotal = useMemo(()=>bizRecurringIncome.filter(bri=>isActiveInMonth(bri,viewYear,viewMonth)).reduce((s,bri)=>s+(md.bizIncomeAmt?.[bri.id]??bri.amount),0),[bizRecurringIncome,md,viewYear,viewMonth]);
   const bizAdhocIncomeTotal = useMemo(()=>(md.bizIncomes||[]).reduce((s,bi)=>s+bi.amount,0),[md]);
   const bizIncomeTotal = bizRecurringIncomeTotal + bizAdhocIncomeTotal;
-  const bizExpenseTotal = useMemo(()=>bizExpenses.reduce((s,be)=>s+(md.bizExpenseAmt?.[be.id]??be.amount),0),[bizExpenses,md]);
+  const bizExpenseTotal = useMemo(()=>bizExpenses.filter(be=>isActiveInMonth(be,viewYear,viewMonth)).reduce((s,be)=>s+(md.bizExpenseAmt?.[be.id]??be.amount),0),[bizExpenses,md,viewYear,viewMonth]);
   const bizNet = bizIncomeTotal - bizExpenseTotal - bizCardChargesTotal;
   const personalExpenseTotal = totEx - bizCardChargesTotal;
   const personalNet = totIn - personalExpenseTotal;
@@ -1075,9 +1090,9 @@ export default function App({ initialData, onSave, user, onLogout }) {
     const k = `${y}-${pad(m)}`;
     const mmd = monthData[k]||{};
     let income = 0, expense = 0;
-    bizRecurringIncome.forEach(bri=>{ income += (mmd.bizIncomeAmt?.[bri.id] ?? bri.amount); });
+    bizRecurringIncome.filter(bri=>isActiveInMonth(bri,y,m)).forEach(bri=>{ income += (mmd.bizIncomeAmt?.[bri.id] ?? bri.amount); });
     (mmd.bizIncomes||[]).forEach(bi=>{ income += bi.amount; });
-    bizExpenses.forEach(be=>{ expense += (mmd.bizExpenseAmt?.[be.id] ?? be.amount); });
+    bizExpenses.filter(be=>isActiveInMonth(be,y,m)).forEach(be=>{ expense += (mmd.bizExpenseAmt?.[be.id] ?? be.amount); });
     cards.forEach(card=>{
       purchases.flatMap(p=>p.cardId===card.id?getPurchasePayments(p):[])
         .filter(p=>p.year===y&&p.month===m&&p.isBusiness).forEach(p=>{ expense += p.amount; });
@@ -1106,14 +1121,14 @@ export default function App({ initialData, onSave, user, onLogout }) {
   // sumando solo el dinero del negocio que ya estaría disponible a cada fecha.
   const bizTimeline = useMemo(()=>{
     const items=[];
-    bizRecurringIncome.forEach(bri=>{
+    bizRecurringIncome.filter(bri=>isActiveInMonth(bri,viewYear,viewMonth)).forEach(bri=>{
       const amt = md.bizIncomeAmt?.[bri.id] ?? bri.amount;
       if(amt>0) items.push({date:`${viewYear}-${pad(viewMonth)}-${pad(bri.day)}`, amount:amt, type:"income"});
     });
     (md.bizIncomes||[]).forEach(bi=>{
       if(bi.date) items.push({date:bi.date, amount:bi.amount, type:"income"});
     });
-    bizExpenses.forEach(be=>{
+    bizExpenses.filter(be=>isActiveInMonth(be,viewYear,viewMonth)).forEach(be=>{
       const amt = md.bizExpenseAmt?.[be.id] ?? be.amount;
       if(amt>0) items.push({date:`${viewYear}-${pad(viewMonth)}-${pad(be.day)}`, amount:amt, type:"expense"});
     });
@@ -1401,7 +1416,7 @@ export default function App({ initialData, onSave, user, onLogout }) {
               groups[key].push(bri);
             });
             return Object.entries(groups).map(([client,items])=>{
-              const subtotal = items.reduce((s,bri)=>s+(md.bizIncomeAmt?.[bri.id]??bri.amount),0);
+              const subtotal = items.filter(bri=>isActiveInMonth(bri,viewYear,viewMonth)).reduce((s,bri)=>s+(md.bizIncomeAmt?.[bri.id]??bri.amount),0);
               return (
                 <div key={client} style={{background:"#111827",borderRadius:14,padding:"14px 16px",marginBottom:10,border:"1px solid #1F2937"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
@@ -1410,11 +1425,12 @@ export default function App({ initialData, onSave, user, onLogout }) {
                   </div>
                   {items.map(bri=>{
                     const amt=md.bizIncomeAmt?.[bri.id]??bri.amount;
+                    const active=isActiveInMonth(bri,viewYear,viewMonth);
                     return (
-                      <div key={bri.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderTop:"1px solid #1F2937"}}>
+                      <div key={bri.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderTop:"1px solid #1F2937",opacity:active?1:0.5}}>
                         <div>
                           <div style={{color:"#D1D5DB",fontSize:13,fontWeight:600}}>{bri.name}</div>
-                          <div style={{color:"#6B7280",fontSize:11}}>Día {bri.day} · {bri.type==="fixed"?"Fijo":"Variable"}</div>
+                          <div style={{color:"#6B7280",fontSize:11}}>Día {bri.day} · {bri.type==="fixed"?"Fijo":"Variable"}{!active&&bri.startYear!=null&&` · Desde ${MONTHS[bri.startMonth-1]} ${bri.startYear}`}</div>
                         </div>
                         <div style={{display:"flex",alignItems:"center",gap:8}}>
                           <span style={{color:"#9CA3AF",fontSize:13,fontWeight:600}}>{fmt(amt)}</span>
@@ -1461,12 +1477,13 @@ export default function App({ initialData, onSave, user, onLogout }) {
           {bizExpenses.map(be=>{
             const amt=md.bizExpenseAmt?.[be.id]??be.amount;
             const isPaid=md.bizExpensePaid?.[be.id]||false;
+            const active=isActiveInMonth(be,viewYear,viewMonth);
             return (
-              <div key={be.id} style={{background:"#111827",borderRadius:14,padding:"14px 16px",marginBottom:10,border:"1px solid #1F2937"}}>
+              <div key={be.id} style={{background:"#111827",borderRadius:14,padding:"14px 16px",marginBottom:10,border:"1px solid #1F2937",opacity:active?1:0.5}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                   <div>
                     <div style={{color:"#F9FAFB",fontWeight:700,fontSize:15}}>{be.name}</div>
-                    <div style={{color:"#6B7280",fontSize:12}}>Día {be.day} · {be.type==="fixed"?"Fijo":"Variable"}</div>
+                    <div style={{color:"#6B7280",fontSize:12}}>Día {be.day} · {be.type==="fixed"?"Fijo":"Variable"}{!active&&be.startYear!=null&&` · Desde ${MONTHS[be.startMonth-1]} ${be.startYear}`}</div>
                   </div>
                   <div style={{color:isPaid?"#6B7280":"#F9FAFB",fontWeight:800,fontSize:18,textDecoration:isPaid?"line-through":"none"}}>{fmt(amt)}</div>
                 </div>
@@ -1778,7 +1795,7 @@ export default function App({ initialData, onSave, user, onLogout }) {
 
       <ActiveModal
         modal={modal}
-        cards={cards} fixedExpenses={fixedExpenses} purchases={purchases} quincenas={quincenas} bizExpenses={bizExpenses} bizRecurringIncome={bizRecurringIncome}
+        cards={cards} fixedExpenses={fixedExpenses} purchases={purchases} quincenas={quincenas} bizExpenses={bizExpenses} bizRecurringIncome={bizRecurringIncome} bizStartingBalance={bizStartingBalance}
         viewYear={viewYear} viewMonth={viewMonth} md={md}
         setCards={setCards} setFixed={setFixed} setPurchases={setPurchases} setQuincenas={setQuincenas} setBizExpenses={setBizExpenses} setBizRecurringIncome={setBizRecurringIncome}
         updateMD={updateMD}
